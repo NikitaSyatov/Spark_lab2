@@ -1,0 +1,132 @@
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    restart: always
+    ports:
+      - 9870:9870 # NameNode UI
+      - 9000:9000 # HDFS порт
+    volumes:
+      - hadoop_namenode:/hadoop/dfs/name
+      - ./datasets:/data/datasets
+    environment:
+      - CLUSTER_NAME=test
+      - HDFS_CONF_dfs_replication=1
+      - HDFS_CONF_dfs_namenode_replication_min=1
+    env_file:
+      - ./hadoop.env
+    mem_limit: 1g
+    networks:
+      - spark-hdfs
+
+  datanode-1:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode-1
+    restart: always
+    volumes:
+      - hadoop_datanode1:/hadoop/dfs/data
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - SERVICE_PRECONDITION="namenode:9000"
+      - HDFS_CONF_dfs_replication=1
+      - HDFS_CONF_dfs_namenode_replication_min=1
+    env_file:
+      - ./hadoop.env
+    mem_limit: 1g
+    depends_on:
+      - namenode
+    profiles:
+      - "1-datanode"
+      - "3-datanode"
+    networks:
+      - spark-hdfs
+
+  datanode-2:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode-2
+    restart: always
+    volumes:
+      - hadoop_datanode2:/hadoop/dfs/data
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - SERVICE_PRECONDITION="namenode:9000"
+      - HDFS_CONF_dfs_replication=1
+      - HDFS_CONF_dfs_namenode_replication_min=1
+    env_file:
+      - ./hadoop.env
+    mem_limit: 1g
+    depends_on:
+      - namenode 
+    profiles:
+      - "3-datanode"
+    networks:
+      - spark-hdfs
+
+  datanode-3:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode-3
+    restart: always
+    volumes:
+      - hadoop_datanode3:/hadoop/dfs/data
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - SERVICE_PRECONDITION="namenode:9000"
+      - HDFS_CONF_dfs_replication=1
+      - HDFS_CONF_dfs_namenode_replication_min=1
+    env_file:
+      - ./hadoop.env
+    mem_limit: 1g 
+    depends_on:
+      - namenode
+    profiles:
+      - "3-datanode"
+    networks:
+      - spark-hdfs
+
+  spark-master:
+    build: ./app/
+    container_name: spark-master
+    depends_on:
+      - namenode
+    volumes:
+      - ./app:/app
+    ports:
+      - "8080:8080" # service UI
+      - "7077:7077" # service порт
+      - "4040:4040" # Application UI
+    environment:
+      - INIT_DAEMON_STEP=setup_spark
+      - SPARK_MASTER_WEBUI_PORT=8080
+      - PYSPARK_PYTHON=/usr/bin/python3
+      - PYSPARK_DRIVER_PYTHON=/usr/bin/python3
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000   # для HDFS
+    command: ["/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    env_file: ./hadoop.env
+    mem_limit: 1g
+    networks:
+      - spark-hdfs
+
+  spark-worker:
+    image: bde2020/spark-worker:3.0.0-hadoop3.2
+    container_name: spark-worker
+    environment:
+      - SPARK_MASTER=spark://spark-master:7077
+      - SPARK_WORKER_MEMORY=2g
+      - SPARK_WORKER_CORES=2
+    depends_on:
+      - spark-master
+    command: ["/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    mem_limit: 2g
+    networks:
+      - spark-hdfs
+
+networks:
+  spark-hdfs:
+    name: spark-hdfs
+    driver: bridge
+
+volumes:
+  hadoop_namenode:
+  hadoop_datanode1:
+  hadoop_datanode2:
+  hadoop_datanode3:
