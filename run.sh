@@ -1,10 +1,12 @@
 #!/bin/bash
 
 DATANODES=1
+OPTIMIZED=""
 
 usage() {
-    echo "Usage: $0 [--datanodes N] [--help]"
+    echo "Usage: $0 [--datanodes N] [--optimized] [--help]"
     echo "  --datanodes N   Number of DataNode containers to start (1 or 3, default: 1)"
+    echo "  --optimized, -o Enable Spark optimizations (repartition, persist, etc.)"
     echo "  --help          Show this help"
     exit 0
 }
@@ -14,6 +16,10 @@ while [[ $# -gt 0 ]]; do
         --datanodes)
             DATANODES="$2"
             shift 2
+            ;;
+        --optimized|-o)
+            OPTIMIZED="--optimized"
+            shift
             ;;
         --help)
             usage
@@ -36,7 +42,6 @@ docker container stop $(docker container ls -q --filter name="datanode") 2>/dev/
 docker container rm $(docker container ls -aq --filter name="datanode") 2>/dev/null || true
 docker volume rm hadoop_namenode hadoop_datanode1 hadoop_datanode2 hadoop_datanode3 2>/dev/null || true
 
-
 # 2. Скачивание датасета
 if [ ! -f "datasets/poker_dataset.csv" ]; then
     echo "Файл датасета не найден, скачиваем..."
@@ -56,10 +61,9 @@ until docker exec namenode hdfs dfsadmin -safemode get 2>/dev/null | grep -q "Sa
 done
 echo "NameNode готов."
 
-# 4. Ожидание готовности DataNode (до 60 секунд)
+# 4. Ожидание регистрации DataNode (до 60 секунд)
 echo "Ожидание регистрации DataNode в NameNode..."
 for i in {1..30}; do
-    # Получаем число живых DataNode из отчёта
     live_datanodes=$(docker exec namenode hdfs dfsadmin -report 2>/dev/null | grep "Live datanodes" | grep -oE '[0-9]+')
     if [ "$live_datanodes" -ge $DATANODES ] 2>/dev/null; then
         echo "DataNode зарегистрирован (найдено $live_datanodes)."
@@ -78,11 +82,11 @@ echo "Создание директории и загрузка файла в HD
 docker exec namenode bash -c "hdfs dfs -mkdir -p /data/hdfs"
 docker exec namenode bash -c "hdfs dfs -put -f /data/datasets/poker_dataset.csv /data/hdfs/"
 
-# 6. Запуск Spark-приложения
-echo "Запуск Spark-приложения..."
+# 6. Запуск Spark-приложения с возможной передачей флага оптимизации
+echo "Запуск Spark-приложения (оптимизация: ${OPTIMIZED:-выкл})..."
 docker exec spark-master /spark/bin/spark-submit \
   --master spark://spark-master:7077 \
   --deploy-mode client \
   --conf spark.driver.host=spark-master \
   --conf spark.driver.bindAddress=0.0.0.0 \
-  /app/poker_ml_app.py
+  /app/poker_ml_app.py $OPTIMIZED
