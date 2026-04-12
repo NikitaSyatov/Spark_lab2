@@ -35,14 +35,14 @@ def main():
         .config("spark.sql.adaptive.enabled", "true") \
         .config("spark.dynamicAllocation.enabled", "false") \
         .config("spark.executor.memory", "2g") \
-        .config("spark.executor.cores", "3") \
+        .config("spark.executor.cores", "2") \
         .config("spark.driver.memory", "2g")
 
     if optimized:
         # Оптимизированные настройки
         builder = builder \
             .config("spark.sql.adaptive.coalescePartitions.enabled", "true") \
-            .config("spark.sql.shuffle.partitions", "40")
+            .config("spark.sql.shuffle.partitions", "20")
         print("=== РЕЖИМ: ОПТИМИЗИРОВАННЫЙ ===")
     else:
         # Базовые настройки (без оптимизаций)
