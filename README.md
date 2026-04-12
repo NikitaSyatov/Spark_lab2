@@ -31,6 +31,7 @@ args (optional):
 | Spark base, 1 datanode  |   14.14  | 542.45 | 606.69 | 4.65   |
 | Spark base, 3 datanodes |   14.55  | 499.88 | 563.40 | 4.74   |
 | Spark opt, 1 datanode   |   24.08  | 462.73 | 515.04 | 4.88   |
+| Spark opt, 3 datanodes  |   16.46  | 488.63 | 539.79 | 5.08   |
 
 ## Итоги
 
